@@ -163,14 +163,16 @@ def load_events_from_csv(csvfile: str):
 def load_trace_events(
     sesh_dir: str,
     session_type: str
-    in [
-        "tone_recall",
-        "control_tone_recall",
-        "ctx_recall",
-        "ctx_habituation",
-        "tone_habituation",
-        "training",
-    ],
+                  in [
+                      "tone_recall",
+                      "tone_recall_novel2",
+                      "control_tone_recall",
+                      "control_tone_recall_novel1",
+                      "ctx_recall",
+                      "ctx_habituation",
+                      "tone_habituation",
+                      "training",
+                  ],
     event_type=["CS+", "CS-", "shock", "sync_tone", "video", "baseline"],
     return_df: bool = False,
 ):
@@ -180,6 +182,7 @@ def load_trace_events(
     """
     assert session_type in [
         "tone_recall",
+        "tone_recall_novel2",
         "control_tone_recall",
         "control_tone_recall_novel1",
         "ctx_recall",
@@ -196,6 +199,10 @@ def load_trace_events(
     event_df_list = []
     for csv_file in csv_files:
         event_df_list.append(load_events_from_csv(csv_file))
+
+    if not event_df_list: # Raise error if no events found
+        raise FileNotFoundError(f"No {event_type} events found in {sesh_dir} session={session_type}")
+
     event_df = pd.concat(event_df_list, ignore_index=True)
 
     # Now parse events
