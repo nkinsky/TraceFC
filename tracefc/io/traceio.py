@@ -142,7 +142,7 @@ class TraceSync:
         """Corrects wav file drift if you know the correct start time of a recording"""
         pass
 
-def load_events_from_csv(csvfile: str):
+def load_events_from_csv(csvfile: str, tz="America/Detroit"):
     """Load events into pandas format and get absolute timestamps."""
     event_header = pd.read_csv(csvfile, header=None, nrows=1)
     assert (event_header[0] == "Start time").all(), "csv file not formatted properly"
@@ -156,6 +156,7 @@ def load_events_from_csv(csvfile: str):
     event_df["Timestamp"] = start_time + pd.to_timedelta(
         event_df["Time (s)"], unit="sec"
     )
+    event_df.loc[:, "Timestamp"] = event_df["Timestamp"].dt.tz_localize("America/Detroit")
 
     return event_df
 
@@ -174,6 +175,7 @@ def load_trace_events(
                       "training",
                   ],
     event_type=["CS+", "CS-", "shock", "sync_tone", "video", "baseline"],
+    tz="America/Detroit",
     return_df: bool = False,
 ):
     """
@@ -198,7 +200,7 @@ def load_trace_events(
     csv_files = sorted(sesh_dir.glob(f"[0-9]_{session_type}/*.csv"))
     event_df_list = []
     for csv_file in csv_files:
-        event_df_list.append(load_events_from_csv(csv_file))
+        event_df_list.append(load_events_from_csv(csv_file, tz=tz))
 
     if not event_df_list: # Raise error if no events found
         raise FileNotFoundError(f"No {event_type} events found in {sesh_dir} session={session_type}")
