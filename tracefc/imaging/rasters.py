@@ -2,6 +2,7 @@ import numpy as np
 import matplotlib.pyplot as plt
 import seaborn as sns
 import matplotlib.gridspec as gridspec
+from copy import deepcopy
 
 from neuropy.plotting.ca_events import plot_pe_traces, Raster
 from neuropy.utils.plot_util import sparse_axes_labels
@@ -18,6 +19,7 @@ def plot_paired_CS_PETH(
     sesh_names: list,
     cs_color=np.array([1, 0.647, 0, 0.3]),
     plot_rast: bool = False,
+    trace_plot_type: 'str' in ['all', 'std'] = 'all',
     fig_or_gs_use: plt.Figure or plt.SubplotSpec = None,
     **kwargs,
 ):
@@ -40,7 +42,7 @@ def plot_paired_CS_PETH(
         assert (
             fig_or_gs_use is None
         ), "plot_rast=True only works with fig_use=None currently"
-        fig, ax = plt.subplots(nrows, ncols, figsize=(8.5, 3 * nrows))
+        fig, ax = plt.subplots(nrows, ncols, figsize=(2.125 * ncols, 3 * nrows))
     else:
         fig, ax, axrast = create_peth_and_raster_axes(
             nrows, ncols, fig_or_gs=fig_or_gs_use
@@ -56,8 +58,7 @@ def plot_paired_CS_PETH(
 
             # Check to make sure n_stops == n_starts
             if len(ends) < len(starts):
-                print(f"n_ends({len(ends)}) < n_starts({len(starts)}) in {caneuron.basedir}")
-                print(f"Using only first {len(ends)} events")
+                print(f"n_ends({len(ends)}) < n_starts({len(starts)}) in {caneuron.basedir}. Using only first {len(ends)} events")
                 starts = starts[:len(ends)]
 
             # Check to make sure events have matching time-zones
@@ -65,8 +66,11 @@ def plot_paired_CS_PETH(
             evt_tz = starts["Timestamp"].iloc[0].tz
             if ca_tz != evt_tz:
                 print(f"Mismatch in time-zone info. Matching starts and ends to caneuron tz: {ca_tz}")
-                starts.loc[:, "Timestamp"] = starts["Timestamp"].dt.tz_localize(ca_tz)
-                ends.loc[:, "Timestamp"] = ends["Timestamp"].dt.tz_localize(ca_tz)
+                starts.loc[:, "Timestamp"] = deepcopy(starts["Timestamp"].dt.tz_localize(ca_tz))
+                try:
+                    ends.loc[:, "Timestamp"] = deepcopy(ends["Timestamp"].dt.tz_localize(ca_tz))
+                except TypeError:  # Code above can throw an error if starts and ends are views of the same variable
+                    pass
 
             _, _, rast, _, _ = plot_pe_traces(
                 caneuron.t["Timestamps"],
@@ -76,6 +80,7 @@ def plot_paired_CS_PETH(
                 event_color=color,
                 raw_trace=None,
                 end_buffer_sec=40,
+                plt_type=trace_plot_type,
                 ax=ax[idc, ids],
             )
             # Plot raster if specified
@@ -86,7 +91,8 @@ def plot_paired_CS_PETH(
                 axrast[idc, ids].set(xticks=[], xticklabels=[])
                 sparse_axes_labels(axrast[idc, ids], "y")
 
-            ax[idc, ids].set_title(f"{sesh_name}: {cs_name} Cell #{idc}")
+            # ax[idc, ids].set_title(f"{sesh_name}: {cs_name} Cell #{idc}")
+            ax[idc, ids].set_title(f"{sesh_name}: {cs_name}")
         [a.axvline(30, color="r", linestyle="--") for a in ax[:, ids]]
 
     # Turn off redundant and overlapping ylabels
@@ -116,7 +122,7 @@ def create_peth_and_raster_axes(
     """Create alternating rows of axes for PETH traces and corresponding rasters below"""
     assert isinstance(fig_or_gs, (plt.Figure, plt.SubplotSpec, type(None)))
     if fig_or_gs is None: # Create figure if none specified
-        fig = plt.figure(figsize=(8.5, 4 * nrows))
+        fig = plt.figure(figsize=(2.125 * ncols, 4 * nrows))
         fig_or_gs = fig
     elif isinstance(fig_or_gs, plt.Figure):
         fig = fig_or_gs
